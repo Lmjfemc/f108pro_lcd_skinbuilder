@@ -29,4 +29,4 @@ EXE 파일의 경우 수정된 exe 파일 다운로드가 smartscreen 등의 보
 
 하기 링크를 클릭하시면 스킨빌더 페이지로 이동합니다.
 
-
+[스킨빌더로 이동](skinbuilder.html)
