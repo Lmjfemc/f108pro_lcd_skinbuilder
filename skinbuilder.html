@@ -1,0 +1,845 @@
+<meta charset="utf-8">
+<title>F108 Pro — skin builder</title>
+<style>
+:root{color-scheme:dark;--bg:#0e0e10;--pan:#17171a;--line:#2a2a30;--fg:#dcdce0;
+ --dim:#8a8a95;--acc:#e8a24a;--ok:#6fce7f;--bad:#e0685f}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);
+ color:var(--fg);font:13px/1.45 ui-monospace,Consolas,monospace;overflow:hidden}
+header{padding:8px 14px;background:var(--pan);border-bottom:1px solid var(--line);
+ display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+b{color:var(--acc)} .ok{color:var(--ok)} .bad{color:var(--bad)}
+button{background:#232329;color:var(--fg);border:1px solid var(--line);padding:5px 12px;
+ font:inherit;cursor:pointer;border-radius:3px}
+button:hover{background:#2e2e36} button.p{background:var(--acc);color:#171717;border:0;font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+select,input[type=text]{background:#0c0c0e;color:var(--fg);border:1px solid var(--line);
+ padding:4px 6px;font:inherit}
+#main{flex:1;display:flex;min-height:0}
+#leftcol{width:352px;border-right:1px solid var(--line);background:var(--pan);
+ display:flex;flex-direction:column;min-height:0}
+#tabs{display:flex;gap:2px;padding:5px 6px 0;border-bottom:1px solid var(--line)}
+.tab{padding:4px 14px;cursor:pointer;color:var(--dim);border:1px solid transparent;
+ border-bottom:0;border-radius:4px 4px 0 0;font-size:12px}
+.tab.on{background:var(--bg);color:var(--acc);border-color:var(--line)}
+.pane{flex:1;overflow:auto;display:none;min-height:0}
+.pane.on{display:block}
+#list{background:var(--pan)}
+.dw{padding:5px 8px;border-bottom:1px solid #202027;display:flex;gap:6px;
+ align-items:center;font-size:11px}
+.dw.off{opacity:.45}
+.dw.moved{border-left:3px solid var(--acc);padding-left:5px}
+.dw canvas{background:#000;image-rendering:pixelated;flex:0 0 auto}
+.dw .id{color:var(--dim);width:52px;flex:0 0 auto}
+.dw input[type=number]{width:52px;padding:2px 4px;font-size:11px}
+.dw input[type=checkbox]{accent-color:var(--acc)}
+.cathead{padding:6px 10px;background:#1e1e23;color:var(--acc);position:sticky;top:0;
+ border-bottom:1px solid var(--line)}
+.it{padding:5px 10px;display:flex;gap:8px;align-items:center;cursor:pointer;
+ border-bottom:1px solid #202027}
+.it:hover{background:#1e1e23}
+.it.on{background:#2a2418}
+.it.patched{border-left:3px solid var(--ok);padding-left:7px}
+.it canvas{background:#000;image-rendering:pixelated;flex:0 0 auto}
+.it .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .sz{color:var(--dim);font-size:11px}
+#right{flex:1;display:flex;flex-direction:column;min-height:0}
+#stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:14px;padding:16px;overflow:auto}
+#panel{background:#000;border:1px solid #333;image-rendering:pixelated}
+#detail{background:var(--pan);border-top:1px solid var(--line);padding:10px 14px;
+ display:flex;gap:16px;align-items:center;flex-wrap:wrap;min-height:64px}
+#detail canvas{background:#000;image-rendering:pixelated;border:1px solid var(--line)}
+#drop{border:2px dashed var(--line);border-radius:6px;padding:14px 20px;color:var(--dim);
+ text-align:center;cursor:pointer}
+#drop.hot{border-color:var(--acc);color:var(--acc)}
+label{color:var(--dim)}
+#msg{min-height:18px}
+</style>
+
+<header>
+  <label>assets <input type="file" id="bin" accept=".bin"></label>
+  <span id="finfo" style="color:var(--dim)">no .bin</span>
+  <label>firmware <input type="file" id="exe" accept=".exe"></label>
+  <span id="einfo" style="color:var(--dim)">no .exe</span>
+  <span style="flex:1"></span>
+  <button id="addCustom">+ custom region</button>
+  <span>px <b id="npatch">0</b> / fw <b id="nfw">0</b></span>
+  <button id="savePatch">save project</button>
+  <input type="file" id="loadPatch" accept=".json" style="display:none">
+  <button id="loadPatchBtn">load project</button>
+  <button id="export" class="p" disabled>export .bin</button>
+  <button id="exportExe" class="p" disabled>export .exe</button>
+</header>
+
+<div id="main">
+  <div id="leftcol">
+    <div id="tabs">
+      <div class="tab on" data-p="list">assets</div>
+      <div class="tab" data-p="draws">firmware draws</div>
+      <div class="tab" data-p="anim">animation</div>
+    </div>
+    <div id="list" class="pane on"></div>
+    <div id="draws" class="pane"></div>
+    <div id="anim" class="pane"></div>
+  </div>
+  <div id="right">
+    <div id="stage">
+      <div>
+        <label>preview screen</label>
+        <select id="scene"></select>
+        <label style="margin-left:12px">zoom</label>
+        <input type="range" id="z" min="1" max="5" value="3">
+        <button id="kb" style="margin-left:12px">keep-black zones</button>
+      </div>
+      <canvas id="panel" width="240" height="135"></canvas>
+      <div id="kbinfo" style="color:var(--dim);font-size:11px;text-align:center;
+           max-width:640px"></div>
+      <div id="msg" style="color:var(--dim)"></div>
+    </div>
+    <div id="detail"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const CAT = [{"cat": "bar", "name": "BT1 connecting", "off": 3303048, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT1 success", "off": 3310728, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT1 fail", "off": 3318408, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT1 pairing", "off": 3326088, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT2 connecting", "off": 3333768, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT2 success", "off": 3341448, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT2 fail", "off": 3349128, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT2 pairing", "off": 3356808, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT3 connecting", "off": 3364488, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT3 success", "off": 3372168, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT3 fail", "off": 3379848, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "BT3 pairing", "off": 3387528, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "2.4G connecting", "off": 3395208, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "2.4G success", "off": 3402888, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "2.4G fail", "off": 3410568, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "2.4G pairing", "off": 3418248, "w": 240, "h": 16, "x": 0, "y": 119, "note": "0x0326688 + (4*slot+variant)*0x1E00"}, {"cat": "bar", "name": "wired connected", "off": 3490728, "w": 240, "h": 16, "x": 0, "y": 119, "note": "standalone, outside the 16-entry array"}, {"cat": "bar", "name": "wired failed", "off": 3498408, "w": 240, "h": 16, "x": 0, "y": 119, "note": "standalone, outside the 16-entry array"}, {"cat": "bar", "name": "colour change blocked", "off": 3506088, "w": 240, "h": 16, "x": 0, "y": 119, "note": "standalone, outside the 16-entry array"}, {"cat": "cursor", "name": "menu underline", "off": 2211072, "w": 20, "h": 2, "x": null, "y": null, "note": "OS menu 2x2 grid cursor"}, {"cat": "glyph", "name": "small '0'", "off": 3513768, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "small '1'", "off": 3514098, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "small '2'", "off": 3514428, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "small '3'", "off": 3514758, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "small '4'", "off": 3515088, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "small '5'", "off": 3515418, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "small '6'", "off": 3515748, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "small '7'", "off": 3516078, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "small '8'", "off": 3516408, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "small '9'", "off": 3516738, "w": 11, "h": 15, "x": null, "y": 7, "note": "date / battery digits"}, {"cat": "glyph", "name": "'%'", "off": 3517068, "w": 14, "h": 14, "x": 183, "y": 7, "note": "battery percent sign"}, {"cat": "glyph", "name": "'/'", "off": 3517460, "w": 11, "h": 15, "x": null, "y": 7, "note": "date separator, drawn at x=51 and x=84"}, {"cat": "glyph", "name": "big '0'", "off": 3517790, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "big '1'", "off": 3518910, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "big '2'", "off": 3520030, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "big '3'", "off": 3521150, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "big '4'", "off": 3522270, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "big '5'", "off": 3523390, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "big '6'", "off": 3524510, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "big '7'", "off": 3525630, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "big '8'", "off": 3526750, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "big '9'", "off": 3527870, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock digits"}, {"cat": "glyph", "name": "':'", "off": 3528990, "w": 20, "h": 28, "x": null, "y": 45, "note": "clock separator, drawn at x=85 and x=145"}, {"cat": "indicator", "name": "Caps Lock OFF", "off": 125000, "w": 29, "h": 28, "x": 171, "y": 100, "note": "driven by the host HID LED report"}, {"cat": "indicator", "name": "Caps Lock ON", "off": 126624, "w": 29, "h": 28, "x": 171, "y": 100, "note": "driven by the host HID LED report"}, {"cat": "indicator", "name": "Num Lock OFF", "off": 129508, "w": 29, "h": 28, "x": 204, "y": 100, "note": "driven by the host HID LED report"}, {"cat": "indicator", "name": "Num Lock ON", "off": 131132, "w": 29, "h": 28, "x": 204, "y": 100, "note": "driven by the host HID LED report"}, {"cat": "indicator", "name": "OS 3 (Andr)", "off": 132756, "w": 29, "h": 28, "x": 8, "y": 100, "note": "selected by RAM 0x20000050"}, {"cat": "indicator", "name": "OS 2 (IOS)", "off": 134380, "w": 29, "h": 28, "x": 8, "y": 100, "note": "selected by RAM 0x20000050"}, {"cat": "indicator", "name": "OS 1 (MAC)", "off": 136004, "w": 29, "h": 28, "x": 8, "y": 100, "note": "selected by RAM 0x20000050"}, {"cat": "indicator", "name": "OS 0 (WIN)", "off": 137628, "w": 29, "h": 28, "x": 8, "y": 100, "note": "selected by RAM 0x20000050"}, {"cat": "indicator", "name": "Win Lock OFF", "off": 139252, "w": 29, "h": 28, "x": 138, "y": 100, "note": "driven by the host HID LED report"}, {"cat": "indicator", "name": "Win Lock ON", "off": 140876, "w": 29, "h": 28, "x": 138, "y": 100, "note": "driven by the host HID LED report"}, {"cat": "screen", "name": "home wallpaper (black + fixed \"20\")", "off": 0, "w": 240, "h": 135, "x": 0, "y": 0, "note": "base layer for the clock screen; the '20' of 20YY is part of this image, the rest is drawn over it"}, {"cat": "screen", "name": "full screen 0x0022ca4", "off": 142500, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x00329c4", "off": 207300, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x00426e4", "off": 272100, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x0052404", "off": 336900, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x0062124", "off": 401700, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x0071e44", "off": 466500, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x0081b64", "off": 531300, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x0091884", "off": 596100, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x00a15a4", "off": 660900, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x00b12c4", "off": 725700, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x00c0fe4", "off": 790500, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x00d0d04", "off": 855300, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x00e0a9c", "off": 920220, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x00f07bc", "off": 985020, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x01004dc", "off": 1049820, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x01101fc", "off": 1114620, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x011ff1c", "off": 1179420, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x015f428", "off": 1438760, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x016f148", "off": 1503560, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x01ccb60", "off": 1887072, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x01dc880", "off": 1951872, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x01ec5a0", "off": 2016672, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x01fc2c0", "off": 2081472, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x020bfe0", "off": 2146272, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x021bd50", "off": 2211152, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x022ba70", "off": 2275952, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x0240e30", "off": 2362928, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x0250b50", "off": 2427728, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x0260870", "off": 2492528, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x0270590", "off": 2557328, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x02802b0", "off": 2622128, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x028ffd0", "off": 2686928, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x029fcf0", "off": 2751728, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x02afa10", "off": 2816528, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x02bf730", "off": 2881328, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x02cf450", "off": 2946128, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x02df170", "off": 3010928, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x02eee90", "off": 3075728, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x02febb0", "off": 3140528, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "screen", "name": "full screen 0x030e8d0", "off": 3205328, "w": 240, "h": 135, "x": 0, "y": 0, "note": "wallpaper, selected at runtime via RAM 0x20000228"}, {"cat": "status", "name": "conn alt", "off": 37180, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "battery empty", "off": 64800, "w": 35, "h": 18, "x": 197, "y": 6, "note": "battery level 0-5 / charging"}, {"cat": "status", "name": "battery 1 bar", "off": 66060, "w": 35, "h": 18, "x": 197, "y": 6, "note": "battery level 0-5 / charging"}, {"cat": "status", "name": "battery 2 bars", "off": 67320, "w": 35, "h": 18, "x": 197, "y": 6, "note": "battery level 0-5 / charging"}, {"cat": "status", "name": "battery 3 bars", "off": 68580, "w": 35, "h": 18, "x": 197, "y": 6, "note": "battery level 0-5 / charging"}, {"cat": "status", "name": "battery 4 bars", "off": 69840, "w": 35, "h": 18, "x": 197, "y": 6, "note": "battery level 0-5 / charging"}, {"cat": "status", "name": "battery 5 bars", "off": 71100, "w": 35, "h": 18, "x": 197, "y": 6, "note": "battery level 0-5 / charging"}, {"cat": "status", "name": "BT1", "off": 72360, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "BT2", "off": 77624, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "BT3", "off": 82888, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "2.4G slot1", "off": 93416, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "2.4G slot2", "off": 98680, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "2.4G slot3", "off": 103944, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "USB slot1", "off": 109208, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "USB slot2", "off": 114472, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "USB slot3", "off": 119736, "w": 94, "h": 28, "x": 40, "y": 100, "note": "connection mode strip"}, {"cat": "status", "name": "battery charging", "off": 128248, "w": 35, "h": 18, "x": 197, "y": 6, "note": "battery level 0-5 / charging"}];
+const SCENES = {"home \u2014 clock + all indicators": {"parts": [{"g": 0, "digit": 0, "asset": 0}, {"g": 5, "digit": 0}, {"g": 6, "digit": 2}, {"g": 7, "digit": 6}, {"g": 8, "digit": 0}, {"g": 9, "digit": 0}, {"g": 10, "digit": 7}, {"g": 11, "digit": 0}, {"g": 12, "digit": 2}, {"g": 13, "digit": 9}, {"g": 14, "digit": 1}, {"g": 15, "digit": 0}, {"g": 16, "digit": 0}, {"g": 17, "digit": 0}, {"g": 3, "digit": 0}, {"g": 19, "digit": 1}, {"g": 20, "digit": 4}, {"g": 21, "digit": 0}, {"g": 22, "digit": 3}, {"g": 23, "digit": 5}, {"g": 24, "digit": 0}, {"g": 25, "digit": 0}, {"g": 26, "digit": 9}, {"g": 41, "digit": 0}, {"g": 42, "digit": 0}, {"g": 43, "digit": 0}, {"g": 44, "digit": 0}, {"g": 45, "digit": 0}]}, "home + status bar": {"parts": [{"g": 0, "digit": 0, "asset": 0}, {"g": 5, "digit": 0}, {"g": 6, "digit": 2}, {"g": 7, "digit": 6}, {"g": 8, "digit": 0}, {"g": 9, "digit": 0}, {"g": 10, "digit": 7}, {"g": 11, "digit": 0}, {"g": 12, "digit": 2}, {"g": 13, "digit": 9}, {"g": 14, "digit": 1}, {"g": 15, "digit": 0}, {"g": 16, "digit": 0}, {"g": 17, "digit": 0}, {"g": 3, "digit": 0}, {"g": 19, "digit": 1}, {"g": 20, "digit": 4}, {"g": 21, "digit": 0}, {"g": 22, "digit": 3}, {"g": 23, "digit": 5}, {"g": 24, "digit": 0}, {"g": 25, "digit": 0}, {"g": 26, "digit": 9}, {"g": 41, "digit": 0}, {"g": 42, "digit": 0}, {"g": 43, "digit": 0}, {"g": 44, "digit": 0}, {"g": 45, "digit": 0}, {"g": 52, "digit": 0}]}, "indicator row only": {"parts": [{"g": 41, "digit": 0}, {"g": 42, "digit": 0}, {"g": 43, "digit": 0}, {"g": 44, "digit": 0}, {"g": 45, "digit": 0}]}, "date + clock only": {"parts": [{"g": 5, "digit": 0}, {"g": 6, "digit": 2}, {"g": 7, "digit": 6}, {"g": 8, "digit": 0}, {"g": 9, "digit": 0}, {"g": 10, "digit": 7}, {"g": 11, "digit": 0}, {"g": 12, "digit": 2}, {"g": 13, "digit": 9}, {"g": 14, "digit": 1}, {"g": 15, "digit": 0}, {"g": 16, "digit": 0}, {"g": 17, "digit": 0}, {"g": 3, "digit": 0}, {"g": 19, "digit": 1}, {"g": 20, "digit": 4}, {"g": 21, "digit": 0}, {"g": 22, "digit": 3}, {"g": 23, "digit": 5}, {"g": 24, "digit": 0}, {"g": 25, "digit": 0}, {"g": 26, "digit": 9}]}};
+const GROUPS = [{"x": 0, "y": 0, "w": 240, "h": 135, "kind": "img", "n": 4, "rep": 64758, "rep_asset": 2211072, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": false, "unlock": [{"at": 61838, "bytes": [0, 32], "safe": true}, {"at": 63548, "bytes": [0, 32], "safe": true}, {"at": 64756, "bytes": [0, 32], "safe": true}, {"at": 65126, "bytes": [0, 32], "safe": true}], "members": [{"call": 61840, "bl_at": 61840, "x_at": 61838, "y_at": 61834, "movable": false}, {"call": 63552, "bl_at": 63552, "x_at": 63548, "y_at": 63542, "movable": false}, {"call": 64758, "bl_at": 64758, "x_at": 64756, "y_at": 64748, "movable": false}, {"call": 65128, "bl_at": 65128, "x_at": 65126, "y_at": 65118, "movable": false}], "unlockable": true}, {"x": 0, "y": 0, "w": 240, "h": 88, "kind": "img", "n": 6, "rep": 66960, "rep_asset": 1844360, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": false, "unlock": [{"at": 66868, "bytes": [0, 32], "safe": true}, {"at": 66886, "bytes": [0, 32], "safe": true}, {"at": 66904, "bytes": [0, 32], "safe": true}, {"at": 66922, "bytes": [0, 32], "safe": true}, {"at": 66940, "bytes": [0, 32], "safe": true}, {"at": 66958, "bytes": [0, 32], "safe": true}], "members": [{"call": 66870, "bl_at": 66870, "x_at": 66868, "y_at": 66860, "movable": false}, {"call": 66888, "bl_at": 66888, "x_at": 66886, "y_at": 66878, "movable": false}, {"call": 66906, "bl_at": 66906, "x_at": 66904, "y_at": 66896, "movable": false}, {"call": 66924, "bl_at": 66924, "x_at": 66922, "y_at": 66914, "movable": false}, {"call": 66942, "bl_at": 66942, "x_at": 66940, "y_at": 66932, "movable": false}, {"call": 66960, "bl_at": 66960, "x_at": 66958, "y_at": 66950, "movable": false}], "unlockable": true}, {"x": 0, "y": 0, "w": 99, "h": 28, "kind": "img", "n": 4, "rep": 67040, "rep_asset": 2340752, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": false, "unlock": [{"at": 66980, "bytes": [0, 32], "safe": true}, {"at": 66998, "bytes": [0, 32], "safe": true}, {"at": 67020, "bytes": [0, 32], "safe": true}, {"at": 67038, "bytes": [0, 32], "safe": true}], "members": [{"call": 66982, "bl_at": 66982, "x_at": 66980, "y_at": 66972, "movable": false}, {"call": 67000, "bl_at": 67000, "x_at": 66998, "y_at": 66990, "movable": false}, {"call": 67022, "bl_at": 67022, "x_at": 67020, "y_at": 67012, "movable": false}, {"call": 67040, "bl_at": 67040, "x_at": 67038, "y_at": 67030, "movable": false}], "unlockable": true}, {"x": 197, "y": 6, "w": 35, "h": 18, "kind": "img", "n": 7, "rep": 64188, "rep_asset": 128248, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64188, "bl_at": 64188, "x_at": 64186, "y_at": 64184, "movable": true}, {"call": 64206, "bl_at": 64206, "x_at": 64204, "y_at": 64202, "movable": true}, {"call": 64224, "bl_at": 64224, "x_at": 64222, "y_at": 64220, "movable": true}, {"call": 64242, "bl_at": 64242, "x_at": 64240, "y_at": 64238, "movable": true}, {"call": 64260, "bl_at": 64260, "x_at": 64258, "y_at": 64256, "movable": true}, {"call": 64278, "bl_at": 64278, "x_at": 64276, "y_at": 64274, "movable": true}, {"call": 64296, "bl_at": 64296, "x_at": 64294, "y_at": 64292, "movable": true}], "unlockable": false}, {"x": 7, "y": 7, "w": 11, "h": 15, "kind": "img", "n": 1, "rep": 64808, "rep_asset": 3514428, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": false, "unlock": [{"at": 64806, "bytes": [7, 32], "safe": true}], "members": [{"call": 64808, "bl_at": 64808, "x_at": 64806, "y_at": 64798, "movable": false}], "unlockable": true}, {"x": 18, "y": 7, "w": 11, "h": 15, "kind": "img", "n": 1, "rep": 63536, "rep_asset": 3513768, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 63536, "bl_at": 63536, "x_at": 63534, "y_at": 63532, "movable": true}], "unlockable": false}, {"x": 29, "y": 7, "w": 11, "h": 15, "kind": "glyph_small", "n": 1, "rep": 62956, "rep_asset": 3513768, "rep_blank": false, "glyph_base": 3513768, "glyph_stride": 330, "movable": true, "unlock": [], "members": [{"call": 62956, "bl_at": 62956, "x_at": 62954, "y_at": 62952, "movable": true}], "unlockable": false}, {"x": 40, "y": 7, "w": 11, "h": 15, "kind": "glyph_small", "n": 1, "rep": 62982, "rep_asset": 3513768, "rep_blank": false, "glyph_base": 3513768, "glyph_stride": 330, "movable": true, "unlock": [], "members": [{"call": 62982, "bl_at": 62982, "x_at": 62980, "y_at": 62978, "movable": true}], "unlockable": false}, {"x": 51, "y": 7, "w": 11, "h": 15, "kind": "img", "n": 1, "rep": 64832, "rep_asset": 3517460, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64832, "bl_at": 64832, "x_at": 64830, "y_at": 64828, "movable": true}], "unlockable": false}, {"x": 62, "y": 7, "w": 11, "h": 15, "kind": "glyph_small", "n": 1, "rep": 63052, "rep_asset": 3513768, "rep_blank": false, "glyph_base": 3513768, "glyph_stride": 330, "movable": true, "unlock": [], "members": [{"call": 63052, "bl_at": 63052, "x_at": 63050, "y_at": 63048, "movable": true}], "unlockable": false}, {"x": 73, "y": 7, "w": 11, "h": 15, "kind": "glyph_small", "n": 1, "rep": 63078, "rep_asset": 3513768, "rep_blank": false, "glyph_base": 3513768, "glyph_stride": 330, "movable": true, "unlock": [], "members": [{"call": 63078, "bl_at": 63078, "x_at": 63076, "y_at": 63074, "movable": true}], "unlockable": false}, {"x": 84, "y": 7, "w": 11, "h": 15, "kind": "img", "n": 1, "rep": 64864, "rep_asset": 3517460, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64864, "bl_at": 64864, "x_at": 64862, "y_at": 64860, "movable": true}], "unlockable": false}, {"x": 95, "y": 7, "w": 11, "h": 15, "kind": "glyph_small", "n": 1, "rep": 63122, "rep_asset": 3513768, "rep_blank": false, "glyph_base": 3513768, "glyph_stride": 330, "movable": true, "unlock": [], "members": [{"call": 63122, "bl_at": 63122, "x_at": 63120, "y_at": 63118, "movable": true}], "unlockable": false}, {"x": 106, "y": 7, "w": 11, "h": 15, "kind": "glyph_small", "n": 1, "rep": 63150, "rep_asset": 3513768, "rep_blank": false, "glyph_base": 3513768, "glyph_stride": 330, "movable": true, "unlock": [], "members": [{"call": 63150, "bl_at": 63150, "x_at": 63148, "y_at": 63146, "movable": true}], "unlockable": false}, {"x": 150, "y": 7, "w": 11, "h": 15, "kind": "glyph_small", "n": 1, "rep": 62046, "rep_asset": 3513768, "rep_blank": false, "glyph_base": 3513768, "glyph_stride": 330, "movable": true, "unlock": [], "members": [{"call": 62046, "bl_at": 62046, "x_at": 62044, "y_at": 62042, "movable": true}], "unlockable": false}, {"x": 161, "y": 7, "w": 11, "h": 15, "kind": "glyph_small", "n": 2, "rep": 62074, "rep_asset": 3513768, "rep_blank": false, "glyph_base": 3513768, "glyph_stride": 330, "movable": true, "unlock": [], "members": [{"call": 62074, "bl_at": 62074, "x_at": 62070, "y_at": 62068, "movable": true}, {"call": 62164, "bl_at": 62164, "x_at": 62162, "y_at": 62160, "movable": true}], "unlockable": false}, {"x": 172, "y": 7, "w": 11, "h": 15, "kind": "glyph_small", "n": 3, "rep": 62102, "rep_asset": 3513768, "rep_blank": false, "glyph_base": 3513768, "glyph_stride": 330, "movable": true, "unlock": [], "members": [{"call": 62102, "bl_at": 62102, "x_at": 62098, "y_at": 62096, "movable": true}, {"call": 62198, "bl_at": 62198, "x_at": 62196, "y_at": 62194, "movable": true}, {"call": 62292, "bl_at": 62292, "x_at": 62290, "y_at": 62288, "movable": true}], "unlockable": false}, {"x": 183, "y": 7, "w": 14, "h": 14, "kind": "img", "n": 3, "rep": 61992, "rep_asset": 3517068, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 61992, "bl_at": 61992, "x_at": 61990, "y_at": 61988, "movable": true}, {"call": 62026, "bl_at": 62026, "x_at": 62024, "y_at": 62022, "movable": true}, {"call": 62240, "bl_at": 62240, "x_at": 62238, "y_at": 62236, "movable": true}], "unlockable": false}, {"x": 0, "y": 30, "w": 240, "h": 105, "kind": "img", "n": 1, "rep": 64782, "rep_asset": 2211072, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64782, "bl_at": 64782, "x_at": 64780, "y_at": 64778, "movable": true}], "unlockable": false}, {"x": 45, "y": 45, "w": 20, "h": 28, "kind": "glyph_big", "n": 2, "rep": 62454, "rep_asset": 3517790, "rep_blank": false, "glyph_base": 3517790, "glyph_stride": 1120, "movable": false, "unlock": [{"at": 62450, "bytes": [45, 32], "safe": true}, {"at": 62472, "bytes": [45, 32], "safe": true}], "members": [{"call": 62454, "bl_at": 62454, "x_at": 62450, "y_at": 62444, "movable": false}, {"call": 62476, "bl_at": 62476, "x_at": 62472, "y_at": 62466, "movable": false}], "unlockable": true}, {"x": 65, "y": 45, "w": 20, "h": 28, "kind": "glyph_big", "n": 2, "rep": 62506, "rep_asset": 3517790, "rep_blank": false, "glyph_base": 3517790, "glyph_stride": 1120, "movable": true, "unlock": [], "members": [{"call": 62506, "bl_at": 62506, "x_at": 62502, "y_at": 62500, "movable": true}, {"call": 62528, "bl_at": 62528, "x_at": 62524, "y_at": 62522, "movable": true}], "unlockable": false}, {"x": 85, "y": 45, "w": 20, "h": 28, "kind": "img", "n": 1, "rep": 64904, "rep_asset": 3528990, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64904, "bl_at": 64904, "x_at": 64902, "y_at": 64900, "movable": true}], "unlockable": false}, {"x": 105, "y": 45, "w": 20, "h": 28, "kind": "glyph_big", "n": 2, "rep": 62604, "rep_asset": 3517790, "rep_blank": false, "glyph_base": 3517790, "glyph_stride": 1120, "movable": true, "unlock": [], "members": [{"call": 62604, "bl_at": 62604, "x_at": 62600, "y_at": 62598, "movable": true}, {"call": 62620, "bl_at": 62620, "x_at": 62616, "y_at": 62614, "movable": true}], "unlockable": false}, {"x": 125, "y": 45, "w": 20, "h": 28, "kind": "glyph_big", "n": 2, "rep": 62654, "rep_asset": 3517790, "rep_blank": false, "glyph_base": 3517790, "glyph_stride": 1120, "movable": true, "unlock": [], "members": [{"call": 62654, "bl_at": 62654, "x_at": 62650, "y_at": 62648, "movable": true}, {"call": 62676, "bl_at": 62676, "x_at": 62672, "y_at": 62670, "movable": true}], "unlockable": false}, {"x": 145, "y": 45, "w": 20, "h": 28, "kind": "img", "n": 1, "rep": 63500, "rep_asset": 3528990, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 63500, "bl_at": 63500, "x_at": 63498, "y_at": 63496, "movable": true}], "unlockable": false}, {"x": 165, "y": 45, "w": 20, "h": 28, "kind": "glyph_big", "n": 2, "rep": 62726, "rep_asset": 3517790, "rep_blank": false, "glyph_base": 3517790, "glyph_stride": 1120, "movable": true, "unlock": [], "members": [{"call": 62726, "bl_at": 62726, "x_at": 62722, "y_at": 62720, "movable": true}, {"call": 62742, "bl_at": 62742, "x_at": 62738, "y_at": 62736, "movable": true}], "unlockable": false}, {"x": 185, "y": 45, "w": 20, "h": 28, "kind": "glyph_big", "n": 2, "rep": 62772, "rep_asset": 3517790, "rep_blank": false, "glyph_base": 3517790, "glyph_stride": 1120, "movable": true, "unlock": [], "members": [{"call": 62772, "bl_at": 62772, "x_at": 62768, "y_at": 62766, "movable": true}, {"call": 62794, "bl_at": 62794, "x_at": 62790, "y_at": 62788, "movable": true}], "unlockable": false}, {"x": 170, "y": 57, "w": 49, "h": 29, "kind": "img", "n": 2, "rep": 67058, "rep_asset": 3297546, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 67058, "bl_at": 67058, "x_at": 67056, "y_at": 67054, "movable": true}, {"call": 67076, "bl_at": 67076, "x_at": 67074, "y_at": 67072, "movable": true}], "unlockable": false}, {"x": 20, "y": 62, "w": 35, "h": 19, "kind": "img", "n": 2, "rep": 67094, "rep_asset": 3301718, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 67094, "bl_at": 67094, "x_at": 67092, "y_at": 67090, "movable": true}, {"call": 67112, "bl_at": 67112, "x_at": 67110, "y_at": 67108, "movable": true}], "unlockable": false}, {"x": 58, "y": 67, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64344, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64344, "bl_at": 64344, "x_at": 64340, "y_at": 64338, "movable": true}], "unlockable": false}, {"x": 169, "y": 67, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64360, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64360, "bl_at": 64360, "x_at": 64356, "y_at": 64354, "movable": true}], "unlockable": false}, {"x": 45, "y": 71, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64552, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64552, "bl_at": 64552, "x_at": 64548, "y_at": 64546, "movable": true}], "unlockable": false}, {"x": 65, "y": 71, "w": 20, "h": 2, "kind": "img", "n": 1, "rep": 64650, "rep_asset": 2211072, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64650, "bl_at": 64650, "x_at": 64648, "y_at": 64646, "movable": true}], "unlockable": false}, {"x": 113, "y": 71, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64568, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64568, "bl_at": 64568, "x_at": 64564, "y_at": 64562, "movable": true}], "unlockable": false}, {"x": 156, "y": 71, "w": 20, "h": 2, "kind": "img", "n": 1, "rep": 64668, "rep_asset": 2211072, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64668, "bl_at": 64668, "x_at": 64666, "y_at": 64664, "movable": true}], "unlockable": false}, {"x": 182, "y": 71, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64584, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64584, "bl_at": 64584, "x_at": 64580, "y_at": 64578, "movable": true}], "unlockable": false}, {"x": 25, "y": 75, "w": 10, "h": 2, "kind": "img", "n": 1, "rep": 64408, "rep_asset": 71100, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64408, "bl_at": 64408, "x_at": 64406, "y_at": 64404, "movable": true}], "unlockable": false}, {"x": 70, "y": 75, "w": 10, "h": 2, "kind": "img", "n": 1, "rep": 64424, "rep_asset": 71100, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64424, "bl_at": 64424, "x_at": 64422, "y_at": 64420, "movable": true}], "unlockable": false}, {"x": 115, "y": 75, "w": 10, "h": 2, "kind": "img", "n": 1, "rep": 64440, "rep_asset": 71100, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64440, "bl_at": 64440, "x_at": 64438, "y_at": 64436, "movable": true}], "unlockable": false}, {"x": 160, "y": 75, "w": 10, "h": 2, "kind": "img", "n": 1, "rep": 64456, "rep_asset": 71100, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64456, "bl_at": 64456, "x_at": 64454, "y_at": 64452, "movable": true}], "unlockable": false}, {"x": 205, "y": 75, "w": 10, "h": 2, "kind": "img", "n": 1, "rep": 64472, "rep_asset": 71100, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64472, "bl_at": 64472, "x_at": 64470, "y_at": 64468, "movable": true}], "unlockable": false}, {"x": 8, "y": 100, "w": 29, "h": 28, "kind": "img", "n": 4, "rep": 63822, "rep_asset": 137628, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 63804, "bl_at": 63804, "x_at": 63802, "y_at": 63800, "movable": true}, {"call": 63822, "bl_at": 63822, "x_at": 63820, "y_at": 63818, "movable": true}, {"call": 63840, "bl_at": 63840, "x_at": 63838, "y_at": 63836, "movable": true}, {"call": 63858, "bl_at": 63858, "x_at": 63856, "y_at": 63854, "movable": true}], "unlockable": false}, {"x": 40, "y": 100, "w": 94, "h": 28, "kind": "img", "n": 10, "rep": 64108, "rep_asset": 98680, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 63984, "bl_at": 63984, "x_at": 63982, "y_at": 63980, "movable": true}, {"call": 64010, "bl_at": 64010, "x_at": 64008, "y_at": 64006, "movable": true}, {"call": 64028, "bl_at": 64028, "x_at": 64026, "y_at": 64024, "movable": true}, {"call": 64046, "bl_at": 64046, "x_at": 64044, "y_at": 64042, "movable": true}, {"call": 64072, "bl_at": 64072, "x_at": 64070, "y_at": 64068, "movable": true}, {"call": 64090, "bl_at": 64090, "x_at": 64088, "y_at": 64086, "movable": true}, {"call": 64108, "bl_at": 64108, "x_at": 64106, "y_at": 64104, "movable": true}, {"call": 64134, "bl_at": 64134, "x_at": 64132, "y_at": 64130, "movable": true}, {"call": 64152, "bl_at": 64152, "x_at": 64150, "y_at": 64148, "movable": true}, {"call": 64170, "bl_at": 64170, "x_at": 64168, "y_at": 64166, "movable": true}], "unlockable": false}, {"x": 138, "y": 100, "w": 29, "h": 28, "kind": "img", "n": 2, "rep": 63666, "rep_asset": 140876, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 63666, "bl_at": 63666, "x_at": 63664, "y_at": 63662, "movable": true}, {"call": 63766, "bl_at": 63766, "x_at": 63764, "y_at": 63762, "movable": true}], "unlockable": false}, {"x": 171, "y": 100, "w": 29, "h": 28, "kind": "img", "n": 2, "rep": 63628, "rep_asset": 126624, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 63628, "bl_at": 63628, "x_at": 63626, "y_at": 63624, "movable": true}, {"call": 63648, "bl_at": 63648, "x_at": 63646, "y_at": 63644, "movable": true}], "unlockable": false}, {"x": 204, "y": 100, "w": 29, "h": 28, "kind": "img", "n": 2, "rep": 63610, "rep_asset": 129508, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 63592, "bl_at": 63592, "x_at": 63590, "y_at": 63588, "movable": true}, {"call": 63610, "bl_at": 63610, "x_at": 63608, "y_at": 63606, "movable": true}], "unlockable": false}, {"x": 65, "y": 108, "w": 20, "h": 2, "kind": "img", "n": 1, "rep": 64722, "rep_asset": 2211072, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64722, "bl_at": 64722, "x_at": 64720, "y_at": 64718, "movable": true}], "unlockable": false}, {"x": 158, "y": 108, "w": 20, "h": 2, "kind": "img", "n": 1, "rep": 64740, "rep_asset": 2211072, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64740, "bl_at": 64740, "x_at": 64738, "y_at": 64736, "movable": true}], "unlockable": false}, {"x": 58, "y": 110, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64376, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64376, "bl_at": 64376, "x_at": 64372, "y_at": 64370, "movable": true}], "unlockable": false}, {"x": 169, "y": 110, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64392, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64392, "bl_at": 64392, "x_at": 64388, "y_at": 64386, "movable": true}], "unlockable": false}, {"x": 38, "y": 116, "w": 59, "h": 2, "kind": "img", "n": 1, "rep": 64312, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64312, "bl_at": 64312, "x_at": 64308, "y_at": 64306, "movable": true}], "unlockable": false}, {"x": 144, "y": 116, "w": 59, "h": 2, "kind": "img", "n": 1, "rep": 64328, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64328, "bl_at": 64328, "x_at": 64324, "y_at": 64322, "movable": true}], "unlockable": false}, {"x": 0, "y": 119, "w": 240, "h": 16, "kind": "img", "n": 27, "rep": 65610, "rep_asset": 3356808, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 65190, "bl_at": 65190, "x_at": 65188, "y_at": 65186, "movable": true}, {"call": 65252, "bl_at": 65252, "x_at": 65250, "y_at": 65248, "movable": true}, {"call": 65294, "bl_at": 65294, "x_at": 65292, "y_at": 65290, "movable": true}, {"call": 65322, "bl_at": 65322, "x_at": 65320, "y_at": 65318, "movable": true}, {"call": 65352, "bl_at": 65352, "x_at": 65350, "y_at": 65348, "movable": true}, {"call": 65370, "bl_at": 65370, "x_at": 65368, "y_at": 65366, "movable": true}, {"call": 65534, "bl_at": 65534, "x_at": 65532, "y_at": 65530, "movable": true}, {"call": 65562, "bl_at": 65562, "x_at": 65560, "y_at": 65558, "movable": true}, {"call": 65592, "bl_at": 65592, "x_at": 65590, "y_at": 65588, "movable": true}, {"call": 65610, "bl_at": 65610, "x_at": 65608, "y_at": 65606, "movable": true}, {"call": 65774, "bl_at": 65774, "x_at": 65772, "y_at": 65770, "movable": true}, {"call": 65802, "bl_at": 65802, "x_at": 65800, "y_at": 65798, "movable": true}, {"call": 65832, "bl_at": 65832, "x_at": 65830, "y_at": 65828, "movable": true}, {"call": 65850, "bl_at": 65850, "x_at": 65848, "y_at": 65846, "movable": true}, {"call": 66014, "bl_at": 66014, "x_at": 66012, "y_at": 66010, "movable": true}, {"call": 66042, "bl_at": 66042, "x_at": 66040, "y_at": 66038, "movable": true}, {"call": 66072, "bl_at": 66072, "x_at": 66070, "y_at": 66068, "movable": true}, {"call": 66090, "bl_at": 66090, "x_at": 66088, "y_at": 66086, "movable": true}, {"call": 66400, "bl_at": 66400, "x_at": 66396, "y_at": 66394, "movable": true}, {"call": 66428, "bl_at": 66428, "x_at": 66426, "y_at": 66424, "movable": true}, {"call": 66458, "bl_at": 66458, "x_at": 66456, "y_at": 66454, "movable": true}, {"call": 66476, "bl_at": 66476, "x_at": 66474, "y_at": 66472, "movable": true}, {"call": 66646, "bl_at": 66646, "x_at": 66642, "y_at": 66640, "movable": true}, {"call": 66674, "bl_at": 66674, "x_at": 66672, "y_at": 66670, "movable": true}, {"call": 66704, "bl_at": 66704, "x_at": 66702, "y_at": 66700, "movable": true}, {"call": 66722, "bl_at": 66722, "x_at": 66720, "y_at": 66718, "movable": true}, {"call": 67156, "bl_at": 67156, "x_at": 67154, "y_at": 67152, "movable": true}], "unlockable": false}, {"x": 25, "y": 121, "w": 10, "h": 2, "kind": "img", "n": 1, "rep": 64488, "rep_asset": 71100, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64488, "bl_at": 64488, "x_at": 64486, "y_at": 64484, "movable": true}], "unlockable": false}, {"x": 70, "y": 121, "w": 10, "h": 2, "kind": "img", "n": 1, "rep": 64504, "rep_asset": 71100, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64504, "bl_at": 64504, "x_at": 64502, "y_at": 64500, "movable": true}], "unlockable": false}, {"x": 115, "y": 121, "w": 10, "h": 2, "kind": "img", "n": 1, "rep": 64520, "rep_asset": 71100, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64520, "bl_at": 64520, "x_at": 64518, "y_at": 64516, "movable": true}], "unlockable": false}, {"x": 160, "y": 121, "w": 10, "h": 2, "kind": "img", "n": 1, "rep": 64536, "rep_asset": 71100, "rep_blank": false, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64536, "bl_at": 64536, "x_at": 64534, "y_at": 64532, "movable": true}], "unlockable": false}, {"x": 45, "y": 122, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64600, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64600, "bl_at": 64600, "x_at": 64596, "y_at": 64594, "movable": true}], "unlockable": false}, {"x": 65, "y": 122, "w": 20, "h": 2, "kind": "img", "n": 1, "rep": 64686, "rep_asset": 2211072, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64686, "bl_at": 64686, "x_at": 64684, "y_at": 64682, "movable": true}], "unlockable": false}, {"x": 113, "y": 122, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64616, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64616, "bl_at": 64616, "x_at": 64612, "y_at": 64610, "movable": true}], "unlockable": false}, {"x": 156, "y": 122, "w": 20, "h": 2, "kind": "img", "n": 1, "rep": 64704, "rep_asset": 2211072, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64704, "bl_at": 64704, "x_at": 64702, "y_at": 64700, "movable": true}], "unlockable": false}, {"x": 182, "y": 122, "w": 15, "h": 2, "kind": "img", "n": 1, "rep": 64632, "rep_asset": null, "rep_blank": true, "glyph_base": null, "glyph_stride": null, "movable": true, "unlock": [], "members": [{"call": 64632, "bl_at": 64632, "x_at": 64628, "y_at": 64626, "movable": true}], "unlockable": false}];
+const KEEPBLACK = [{"off": 37180, "bytes": 5264, "w": 94, "h": 28, "drawn_at": [40, 100], "rects": [[110, 77, 130, 1], [0, 78, 240, 10], [0, 88, 102, 1]], "label": "94x28 stamped at (40,100)"}];
+const ANIM = [{"name": "user slot (uploaded GIF)", "hdr": 7995392, "frames": 7995648, "limit": 14216448, "note": "base set by fw 0x10CD0; this is what the vendor tool writes"}, {"name": "built-in animation", "hdr": 3670016, "frames": 3670272, "limit": 7995392, "note": "literal base at fw 0x10DC2 / 0x0F184"}];             // animation slots   // wallpaper bytes another draw also reads   // draw call sites folded by rectangle
+
+let BUF = null;                 // Uint8Array of the loaded flash image
+let EXE = null;                 // Uint8Array of the loaded ISP exe (carries firmware)
+const patch = new Map();        // index -> Uint8Array (already RGB565 LE)
+let sel = -1;
+
+const $ = i => document.getElementById(i);
+const hex = n => '0x' + (n>>>0).toString(16).toUpperCase().padStart(7,'0');
+const bytesOf = it => it.w * it.h * 2;
+
+function pixels(i) {            // current bytes for asset i (patched or original)
+  const it = CAT[i];
+  return patch.get(i) || BUF.subarray(it.off, it.off + bytesOf(it));
+}
+function drawTo(cv, i, scale) {
+  const it = CAT[i], src = pixels(i);
+  cv.width = it.w; cv.height = it.h;
+  const c = cv.getContext('2d'), img = c.createImageData(it.w, it.h), o = img.data;
+  for (let p = 0, q = 0; p < src.length; p += 2, q += 4) {
+    const v = src[p] | (src[p+1] << 8);
+    const r = (v>>11)&31, g = (v>>5)&63, b = v&31;
+    o[q] = (r<<3)|(r>>2); o[q+1] = (g<<2)|(g>>4); o[q+2] = (b<<3)|(b>>2); o[q+3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  if (scale) { cv.style.width = (it.w*scale)+'px'; cv.style.height = (it.h*scale)+'px'; }
+}
+
+/* ---------- asset list ---------- */
+function buildList() {
+  const el = $('list'); el.innerHTML = '';
+  let cat = null;
+  CAT.forEach((it, i) => {
+    if (it.cat !== cat) {
+      cat = it.cat;
+      const h = document.createElement('div');
+      h.className = 'cathead';
+      h.textContent = cat + ' (' + CAT.filter(x => x.cat === cat).length + ')';
+      el.appendChild(h);
+    }
+    const d = document.createElement('div');
+    d.className = 'it'; d.dataset.i = i;
+    const cv = document.createElement('canvas');
+    const s = Math.max(1, Math.min(3, Math.floor(64 / Math.max(it.w, 1))));
+    d.appendChild(cv);
+    const nm = document.createElement('div'); nm.className = 'nm';
+    nm.innerHTML = it.name + '<div class="sz">' + hex(it.off) + ' &nbsp; ' +
+                   it.w + '&times;' + it.h + ' &nbsp; ' + bytesOf(it) + ' B</div>';
+    d.appendChild(nm);
+    d.onclick = () => select(i);
+    el.appendChild(d);
+    drawTo(cv, i, s);
+  });
+}
+function refreshRow(i) {
+  const row = $('list').querySelector('.it[data-i="' + i + '"]');
+  if (!row) return;
+  const it = CAT[i];
+  drawTo(row.querySelector('canvas'), i,
+         Math.max(1, Math.min(3, Math.floor(64 / Math.max(it.w, 1)))));
+  row.classList.toggle('patched', patch.has(i));
+}
+
+/* ---------- detail + replace ---------- */
+function select(i) {
+  stopAnim();                 // picking an asset means "show me the scene"
+  sel = i;
+  [...$('list').querySelectorAll('.it')].forEach(r =>
+    r.classList.toggle('on', +r.dataset.i === i));
+  const it = CAT[i], d = $('detail');
+  d.innerHTML = '';
+  const cv = document.createElement('canvas');
+  d.appendChild(cv);
+  drawTo(cv, i, Math.max(2, Math.min(6, Math.floor(180 / Math.max(it.w, 1)))));
+
+  const info = document.createElement('div');
+  info.innerHTML = '<b>' + it.name + '</b><br>' + hex(it.off) + ' &rarr; ' +
+    hex(it.off + bytesOf(it)) + '<br>' + it.w + '&times;' + it.h + ' = ' +
+    bytesOf(it) + ' B' + (it.x !== null ? '<br>drawn at (' + it.x + ',' + it.y + ')' : '') +
+    '<div style="color:var(--dim);margin-top:4px">' + (it.note || '') + '</div>';
+  d.appendChild(info);
+
+  const drop = document.createElement('div');
+  drop.id = 'drop';
+  drop.innerHTML = 'drop an image here<br>or click to choose<br>' +
+    '<span style="font-size:11px">resampled to ' + it.w + '&times;' + it.h + '</span>';
+  const fi = document.createElement('input');
+  fi.type = 'file'; fi.accept = 'image/*'; fi.style.display = 'none';
+  drop.onclick = () => fi.click();
+  fi.onchange = e => e.target.files[0] && loadImage(i, e.target.files[0]);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('hot'); };
+  drop.ondragleave = () => drop.classList.remove('hot');
+  drop.ondrop = e => {
+    e.preventDefault(); drop.classList.remove('hot');
+    const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+    if (f) loadImage(i, f);
+  };
+  d.appendChild(drop); d.appendChild(fi);
+
+  const fitWrap = document.createElement('div');
+  fitWrap.innerHTML = '<label>fit</label> ' +
+    '<select id="fit"><option value="stretch">stretch</option>' +
+    '<option value="contain">contain</option><option value="cover">cover</option></select>';
+  d.appendChild(fitWrap);
+
+  if (patch.has(i)) {
+    const rv = document.createElement('button');
+    rv.textContent = 'revert';
+    rv.onclick = () => { patch.delete(i); refreshRow(i); select(i); paint(); count(); };
+    d.appendChild(rv);
+  }
+}
+
+function loadImage(i, file) {
+  const it = CAT[i], img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = it.w; c.height = it.h;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.fillStyle = '#000'; g.fillRect(0, 0, it.w, it.h);
+    const mode = ($('fit') || {}).value || 'stretch';
+    let dw = it.w, dh = it.h, dx = 0, dy = 0;
+    if (mode !== 'stretch') {
+      const s = mode === 'contain'
+        ? Math.min(it.w / img.width, it.h / img.height)
+        : Math.max(it.w / img.width, it.h / img.height);
+      dw = Math.round(img.width * s); dh = Math.round(img.height * s);
+      dx = Math.round((it.w - dw) / 2); dy = Math.round((it.h - dh) / 2);
+    }
+    g.drawImage(img, dx, dy, dw, dh);
+    const px = g.getImageData(0, 0, it.w, it.h).data;
+    const out = new Uint8Array(bytesOf(it));
+    for (let p = 0, q = 0; q < px.length; p += 2, q += 4) {
+      const v = ((px[q] & 0xF8) << 8) | ((px[q+1] & 0xFC) << 3) | (px[q+2] >> 3);
+      out[p] = v & 0xFF; out[p+1] = v >> 8;
+    }
+    patch.set(i, out);
+    refreshRow(i); select(i); paint(); count();
+    msg('replaced ' + it.name + ' (' + out.length + ' B, exact fit)', 'ok');
+  };
+  img.onerror = () => msg('could not decode that image', 'bad');
+  img.src = URL.createObjectURL(file);
+}
+
+/* ---------- scene preview ----------
+   A scene is a list of DRAW indices, so everything on screen corresponds to a row in
+   the firmware tab and every checkbox actually removes something. `digit` says which
+   glyph a digit slot should show, since the real one is chosen at runtime.          */
+function assetOf(g, digit) {
+  if (g.kind === 'img') return g.rep_asset;
+  return g.glyph_base + (digit || 0) * g.glyph_stride;
+}
+function rawImage(off, w, h) {
+  if (!BUF || off === null || off === undefined) return null;
+  const n = w * h * 2;
+  if (off + n > BUF.length) return null;
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const c = cv.getContext('2d'), img = c.createImageData(w, h), o = img.data;
+  for (let p = 0, q = 0; p < n; p += 2, q += 4) {
+    const v = BUF[off + p] | (BUF[off + p + 1] << 8);
+    const r = (v>>11)&31, g = (v>>5)&63, b = v&31;
+    o[q] = (r<<3)|(r>>2); o[q+1] = (g<<2)|(g>>4); o[q+2] = (b<<3)|(b>>2); o[q+3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  return cv;
+}
+function paint() {
+  if (!BUF) return;
+  const cv = $('panel'), c = cv.getContext('2d');
+  c.fillStyle = '#000'; c.fillRect(0, 0, 240, 135);
+  const scene = SCENES[$('scene').value];
+  if (!scene) return;
+  scene.parts.forEach(p => {
+    const g = GROUPS[p.g];
+    if (!g) return;
+    const s = fwState(p.g);
+    if (!s.on) return;                      // switched off in the firmware tab
+    // a scene may name the exact bitmap it wants, which is how the home wallpaper
+    // gets shown even though it is not its group's representative
+    const off = (p.asset !== undefined && p.asset !== null)
+      ? p.asset : assetOf(g, p.digit);
+    // a patched asset should show through in the preview
+    const ci = CAT.findIndex(x => x.off === off);
+    const t = (ci >= 0 && patch.has(ci))
+      ? (() => { const q = document.createElement('canvas'); drawTo(q, ci, 0); return q; })()
+      : rawImage(off, g.w, g.h);
+    if (t) c.drawImage(t, s.x, s.y);
+  });
+  if (showKB) paintKB(c);
+}
+
+/* ---------- keep-black overlay ----------
+   These are byte ranges of the wallpaper that another draw also reads. They are
+   linear runs, not rectangles, so they wrap across scanlines — which is why artwork
+   painted over them reappears sheared somewhere else on the panel.              */
+let showKB = false;
+function paintKB(c) {
+  if (!KEEPBLACK.length) return;
+  c.save();
+  KEEPBLACK.forEach((k, n) => {
+    const hue = (n * 67) % 360;
+    c.fillStyle = `hsla(${hue},90%,55%,0.30)`;
+    c.strokeStyle = `hsla(${hue},90%,65%,0.95)`;
+    c.lineWidth = 1;
+    k.rects.forEach(r => {
+      c.fillRect(r[0], r[1], r[2], r[3]);
+      c.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1);
+    });
+  });
+  c.restore();
+}
+$('kb').onclick = () => {
+  showKB = !showKB;
+  $('kb').classList.toggle('p', showKB);
+  $('kbinfo').innerHTML = showKB
+    ? (KEEPBLACK.length
+        ? 'Highlighted: ' + KEEPBLACK.map(k =>
+            hex(k.off) + ' — ' + k.label).join(' &nbsp;·&nbsp; ') +
+          '<br>These bytes of the wallpaper are re-read by another draw. Paint them ' +
+          'and fragments show up at that draw\'s own coordinates, sheared, because ' +
+          'the run crosses scanlines instead of being a rectangle.'
+        : 'no aliased regions found in this image')
+    : '';
+  paint();
+};
+
+/* ---------- export ---------- */
+function applyPatches() {
+  const out = new Uint8Array(BUF);          // copy, never mutate the original
+  for (const [i, data] of patch) out.set(data, CAT[i].off);
+  for (const [off, data] of rawPatch) out.set(data, off);   // animation edits
+  return out;
+}
+$('export').onclick = () => {
+  const out = applyPatches();
+  dl('SI-2688_skinned.bin', new Blob([out], {type: 'application/octet-stream'}));
+  msg('exported ' + out.length.toLocaleString() + ' B — same size as the original', 'ok');
+};
+$('savePatch').onclick = () => {
+  const px = {};
+  for (const [i, d] of patch) px[CAT[i].off] = btoa(String.fromCharCode(...d));
+  const rw = {};
+  for (const [off, d] of rawPatch) rw[off] = btoa(String.fromCharCode(...d));
+  const fwp = {};
+  for (const [i, s] of fwEdit) fwp[GROUPS[i].rep] = s;
+  const unl = [...fwUnlock].map(i => GROUPS[i].rep);
+  dl('skin.json', new Blob([JSON.stringify({pixels: px, draws: fwp, raw: rw, unlock: unl})],
+                           {type: 'application/json'}));
+};
+$('loadPatchBtn').onclick = () => $('loadPatch').click();
+$('loadPatch').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => {
+    const o = JSON.parse(t);
+    const px = o.pixels || o;             // tolerate the older flat format
+    let n = 0, m = 0;
+    for (const k in px) {
+      const i = CAT.findIndex(x => x.off === +k);
+      if (i < 0) continue;
+      const s = atob(px[k]), u = new Uint8Array(s.length);
+      for (let j = 0; j < s.length; j++) u[j] = s.charCodeAt(j);
+      if (u.length !== bytesOf(CAT[i])) continue;
+      patch.set(i, u); refreshRow(i); n++;
+    }
+    for (const rep of (o.unlock || [])) {
+      const i = GROUPS.findIndex(g => g.rep === +rep);
+      if (i >= 0) fwUnlock.add(i);
+    }
+    for (const k in (o.draws || {})) {
+      const i = GROUPS.findIndex(g => g.rep === +k);
+      if (i >= 0) { fwEdit.set(i, o.draws[k]); m++; }
+    }
+    let k = 0;
+    for (const off in (o.raw || {})) {
+      const t = atob(o.raw[off]), u = new Uint8Array(t.length);
+      for (let j = 0; j < t.length; j++) u[j] = t.charCodeAt(j);
+      rawPatch.set(+off, u); k++;
+    }
+    renderDraws(); renderAnim(); paint(); count();
+    msg(`loaded ${n} assets, ${m} draw edits, ${k} animation edits`, 'ok');
+  });
+};
+function dl(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+}
+function count() {
+  $('npatch').textContent = patch.size + rawPatch.size;
+  $('nfw').textContent = fwEdit.size + fwUnlock.size;
+  $('export').disabled = !BUF;
+  $('exportExe').disabled = !EXE;
+}
+function msg(t, cls) { const m = $('msg'); m.textContent = t; m.className = cls || ''; }
+
+/* ---------- firmware draw patching ----------
+   Every draw's x/y/w/h is a Thumb `MOVS Rd,#imm8`, so moving a sprite is a one-byte
+   rewrite of the immediate, and disabling one is replacing its 4-byte BL with two
+   NOPs. Both are size-preserving, so the image needs no relocation and the trailing
+   0xAAAA5555 marker stays put. imm8 caps every coordinate at 255.                  */
+const FW_OFF = 1813068;              // RCDATA 4000 inside the ISP exe
+const fwEdit = new Map();               // group index -> {x, y, on}
+const fwUnlock = new Set();             // groups whose MOV was converted
+
+function fwState(i) {
+  return fwEdit.get(i) || {x: GROUPS[i].x, y: GROUPS[i].y, on: true};
+}
+function setFw(i, k, v) {
+  stopAnim(false);            // the repaint below will restore the scene
+  const s = Object.assign({}, fwState(i));
+  s[k] = v;
+  const g = GROUPS[i];
+  if (s.x === g.x && s.y === g.y && s.on) fwEdit.delete(i); else fwEdit.set(i, s);
+  renderDraws(); paint(); count();
+}
+
+const KINDTAG = {glyph_small: 'dig', glyph_big: 'DIG', img: ''};
+
+function renderDraws() {
+  const el = $('draws');
+  const keep = el.scrollTop;
+  el.innerHTML = '';
+  if (!EXE) {
+    el.innerHTML = '<div style="padding:12px;color:var(--dim)">' +
+      'Load F108ProV1.14_20250814.exe to edit draw positions.<br><br>' +
+      'The firmware lives inside it as a PE resource; patches are written straight ' +
+      'into a copy of the .exe, which then flashes the modified firmware.</div>';
+    return;
+  }
+  let lastY = null;
+  GROUPS.forEach((g, i) => {
+    if (g.y !== lastY) {
+      lastY = g.y;
+      const hd = document.createElement('div');
+      hd.className = 'cathead';
+      hd.textContent = 'y = ' + g.y;
+      el.appendChild(hd);
+    }
+    const s = fwState(i);
+    const row = document.createElement('div');
+    row.className = 'dw' + (s.on ? '' : ' off') +
+                    ((s.x !== g.x || s.y !== g.y) ? ' moved' : '');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = s.on;
+    cb.title = g.n > 1 ? ('enabled — switches all ' + g.n + ' state variants')
+                       : 'draw enabled';
+    cb.onchange = () => setFw(i, 'on', cb.checked);
+    row.appendChild(cb);
+
+    const ci = (g.rep_asset !== null && g.rep_asset !== undefined)
+      ? CAT.findIndex(c => c.off === g.rep_asset) : -1;
+    if (ci >= 0 && BUF) {
+      const cv = document.createElement('canvas');
+      row.appendChild(cv);
+      drawTo(cv, ci, Math.max(1, Math.min(2, Math.floor(40 / Math.max(g.w, 1)))));
+    } else if (BUF && g.rep_asset !== null && g.rep_asset !== undefined) {
+      const cv = rawImage(g.rep_asset, g.w, g.h);
+      if (cv) {
+        const sc = Math.max(1, Math.min(2, Math.floor(40 / Math.max(g.w, 1))));
+        cv.style.width = (g.w * sc) + 'px'; cv.style.height = (g.h * sc) + 'px';
+        cv.style.imageRendering = 'pixelated';
+        row.appendChild(cv);
+      }
+    } else {
+      const ph = document.createElement('span');
+      ph.style.cssText = 'width:22px;color:var(--dim);text-align:center;flex:0 0 auto';
+      ph.textContent = '?';
+      ph.title = 'source not resolved statically — still switchable';
+      row.appendChild(ph);
+    }
+
+    const id = document.createElement('span');
+    id.className = 'id';
+    const tag = KINDTAG[g.kind];
+    id.textContent = (tag ? tag + ' ' : '') + hex(g.rep).slice(2) +
+                     (g.n > 1 ? ' ×' + g.n : '');
+    id.title = (g.n > 1
+        ? g.n + ' state variants sharing this rectangle:\n  ' +
+          g.members.map(m => hex(m.call)).join('\n  ')
+        : 'fw address of the BL') +
+      (g.rep_blank ? '\n(representative bitmap is uniform — an erase variant)' : '');
+    if (tag) id.style.color = 'var(--ok)';
+    if (g.n > 1) id.style.fontWeight = '700';
+    row.appendChild(id);
+
+    const open = g.movable || fwUnlock.has(i);
+    ['x', 'y'].forEach(k => {
+      const n = document.createElement('input');
+      n.type = 'number'; n.min = 0; n.max = 255; n.value = s[k];
+      if (!open) {
+        n.disabled = true;
+        n.title = k + ' cannot be patched — at least one variant takes it from a ' +
+                  'register rather than its own MOVS imm8.' +
+                  (g.unlockable ? '\nPress unlock to convert it.' : '');
+      } else {
+        n.title = k + ' — patches ' + g.n + ' imm8 byte(s)';
+        n.onchange = () => {
+          const v = Math.max(0, Math.min(255, +n.value | 0));
+          n.value = v; setFw(i, k, v);
+        };
+      }
+      row.appendChild(n);
+    });
+    const sz = document.createElement('span');
+    sz.style.color = 'var(--dim)';
+    sz.textContent = g.w + '×' + g.h;
+    row.appendChild(sz);
+
+    if (!g.movable && g.unlockable) {
+      const ub = document.createElement('button');
+      ub.textContent = fwUnlock.has(i) ? 'locked' : 'unlock';
+      ub.style.cssText = 'padding:1px 7px;font-size:10px';
+      if (fwUnlock.has(i)) ub.classList.add('p');
+      ub.title = fwUnlock.has(i)
+        ? 'click to drop the conversion and lock this group again'
+        : g.unlock.map(u => 'convert MOV -> MOVS at ' + hex(u.at) +
+            ' (' + u.bytes.map(b => b.toString(16).padStart(2,'0')).join(' ') + ')')
+            .join('\n') + '\nsame length, same value, flags proven harmless';
+      ub.onclick = e => {
+        e.stopPropagation();
+        if (fwUnlock.has(i)) { fwUnlock.delete(i); fwEdit.delete(i); }
+        else fwUnlock.add(i);
+        renderDraws(); paint(); count();
+        msg(fwUnlock.has(i)
+          ? `unlocked — ${g.unlock.length} instruction(s) will be converted`
+          : 'locked again', 'ok');
+      };
+      row.appendChild(ub);
+    }
+    el.appendChild(row);
+  });
+  el.scrollTop = keep;
+}
+
+function applyFw() {
+  const out = new Uint8Array(EXE);
+  // conversions first, so the coordinate writes below land on a real MOVS imm8
+  for (const i of fwUnlock)
+    for (const u of GROUPS[i].unlock)
+      out.set(u.bytes, FW_OFF + u.at);
+
+  for (const [i, s] of fwEdit) {
+    const g = GROUPS[i];
+    const open = g.movable || fwUnlock.has(i);
+    for (const m of g.members) {
+      if (!s.on) {                          // BL -> nop; nop, for every variant
+        out.set([0x00, 0xBF, 0x00, 0xBF], FW_OFF + m.bl_at);
+        continue;
+      }
+      if (!open) continue;
+      out[FW_OFF + m.x_at] = s.x & 0xFF;    // imm8 is the low byte of MOVS
+      out[FW_OFF + m.y_at] = s.y & 0xFF;
+    }
+  }
+  return out;
+}
+$('exportExe').onclick = () => {
+  const out = applyFw();
+  const tail = out[FW_OFF + 0x3FFFC] | (out[FW_OFF + 0x3FFFD] << 8) |
+               (out[FW_OFF + 0x3FFFE] << 16) | (out[FW_OFF + 0x3FFFF] << 24);
+  if (out.length !== EXE.length) { msg('size changed — refusing to export', 'bad'); return; }
+  if ((tail >>> 0) !== 0xAAAA5555) { msg('end-of-image marker damaged — refusing', 'bad'); return; }
+  dl('F108Pro_patched.exe', new Blob([out], {type: 'application/octet-stream'}));
+  msg('exported patched .exe (' + fwEdit.size + ' draws changed, marker intact)', 'ok');
+};
+
+/* ---------- animation slots ----------
+   Data only — no firmware patching. The header page holds the frame count at byte 0
+   and the per-frame delay at byte 1+i. The firmware clamps a delay of 15 or less up
+   to 25, and one unit is 2 ms, so the real period is max(25, delay) * 2 ms.       */
+const FRAME_BYTES = 240 * 135 * 2;
+const rawPatch = new Map();          // flash offset -> Uint8Array (header or frame)
+let animSlot = 0, animSel = 0, animTimer = null;
+
+function rawByte(off) {
+  for (const [base, data] of rawPatch)
+    if (off >= base && off < base + data.length) return data[off - base];
+  return BUF ? BUF[off] : 0;
+}
+function setRaw(off, bytes) {
+  rawPatch.set(off, bytes instanceof Uint8Array ? bytes : new Uint8Array([bytes]));
+}
+function animCount(s) { return rawByte(ANIM[s].hdr); }
+function animDelay(s, i) { return rawByte(ANIM[s].hdr + 1 + i); }
+function animPeriodMs(s, i) { return Math.max(25, animDelay(s, i)) * 2; }
+function animCapacity(s) {
+  return Math.min(255, Math.floor((ANIM[s].limit - ANIM[s].frames) / FRAME_BYTES));
+}
+function animFrameOff(s, i) { return ANIM[s].frames + i * FRAME_BYTES; }
+
+function frameCanvas(s, i, scale) {
+  const off = animFrameOff(s, i);
+  const cv = document.createElement('canvas');
+  cv.width = 240; cv.height = 135;
+  const c = cv.getContext('2d'), img = c.createImageData(240, 135), o = img.data;
+  const ov = rawPatch.get(off);
+  for (let p = 0, q = 0; p < FRAME_BYTES; p += 2, q += 4) {
+    const lo = ov ? ov[p] : BUF[off + p], hi = ov ? ov[p+1] : BUF[off + p + 1];
+    const v = lo | (hi << 8);
+    const r = (v>>11)&31, g = (v>>5)&63, b = v&31;
+    o[q] = (r<<3)|(r>>2); o[q+1] = (g<<2)|(g>>4); o[q+2] = (b<<3)|(b>>2); o[q+3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  if (scale) { cv.style.width = (240*scale)+'px'; cv.style.height = (135*scale)+'px'; }
+  cv.style.imageRendering = 'pixelated';
+  return cv;
+}
+
+function renderAnim() {
+  const el = $('anim');
+  el.innerHTML = '';
+  if (!BUF) {
+    el.innerHTML = '<div style="padding:12px;color:var(--dim)">Load the .bin first.</div>';
+    return;
+  }
+  const s = animSlot, n = animCount(s), cap = animCapacity(s);
+  const total = Array.from({length: n}, (_, i) => animPeriodMs(s, i))
+                     .reduce((a, b) => a + b, 0);
+
+  const head = document.createElement('div');
+  head.style.cssText = 'padding:8px 10px;border-bottom:1px solid var(--line)';
+  head.innerHTML =
+    '<select id="aslot">' + ANIM.map((a, k) =>
+      `<option value="${k}"${k === s ? ' selected' : ''}>${a.name}</option>`).join('') +
+    '</select>' +
+    `<div style="color:var(--dim);font-size:11px;margin-top:6px">` +
+    `header ${hex(ANIM[s].hdr)} · frames ${hex(ANIM[s].frames)}<br>` +
+    `${ANIM[s].note}</div>` +
+    `<div style="margin-top:8px">frames <input type="number" id="acount" value="${n}" ` +
+    `min="0" max="${cap}" style="width:64px"> / ${cap} max` +
+    `<span style="color:var(--dim)"> · loop ${(total/1000).toFixed(2)} s` +
+    `${n ? ' · ' + (n/(total/1000)).toFixed(1) + ' fps' : ''}</span></div>` +
+    `<div style="margin-top:8px">all delays <input type="number" id="abulk" ` +
+    `value="${n ? animDelay(s,0) : 0}" min="0" max="255" style="width:64px">` +
+    `<button id="aapply">apply to all</button>` +
+    `<button id="aplay"${animTimer ? ' class="p"' : ''}>` +
+    `${animTimer ? 'stop' : 'play'}</button></div>` +
+    `<div style="color:var(--dim);font-size:11px;margin-top:4px">` +
+    `delay unit = 2 ms; anything ≤ 15 is clamped to 25 by the firmware ` +
+    `(so 50 ms is the fastest possible)</div>`;
+  el.appendChild(head);
+
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;padding:8px';
+  for (let i = 0; i < n; i++) {
+    const cell = document.createElement('div');
+    cell.style.cssText = 'text-align:center;cursor:pointer;border:2px solid ' +
+      (i === animSel ? 'var(--acc)' : 'transparent') + ';padding:2px;border-radius:3px';
+    const cv = frameCanvas(s, i, 0);
+    cv.style.width = '76px'; cv.style.height = '43px';
+    cell.appendChild(cv);
+    const lab = document.createElement('div');
+    lab.style.cssText = 'color:var(--dim);font-size:10px';
+    lab.textContent = i + ' · ' + animPeriodMs(s, i) + 'ms';
+    cell.appendChild(lab);
+    cell.onclick = () => { animSel = i; renderAnim(); };
+    if (rawPatch.has(animFrameOff(s, i)))
+      cell.style.borderColor = 'var(--ok)';
+    grid.appendChild(cell);
+  }
+  el.appendChild(grid);
+
+  $('aslot').onchange = e => { animSlot = +e.target.value; animSel = 0; renderAnim(); };
+  $('acount').onchange = e => {
+    const v = Math.max(0, Math.min(cap, +e.target.value | 0));
+    setRaw(ANIM[s].hdr, v); renderAnim(); count();
+    msg('frame count -> ' + v, 'ok');
+  };
+  $('aapply').onclick = () => {
+    const v = Math.max(0, Math.min(255, +$('abulk').value | 0));
+    const d = new Uint8Array(n);
+    d.fill(v);
+    setRaw(ANIM[s].hdr + 1, d); renderAnim(); count();
+    msg(`all ${n} delays -> ${v} (${Math.max(25, v) * 2} ms/frame)`, 'ok');
+  };
+  $('aplay').onclick = () => playAnim(s);
+
+  // selected-frame detail: preview at 2x plus a drop target
+  if (n) {
+    const det = document.createElement('div');
+    det.style.cssText = 'padding:10px;border-top:1px solid var(--line);' +
+                        'display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap';
+    const big = frameCanvas(s, animSel, 2);
+    det.appendChild(big);
+    const info = document.createElement('div');
+    info.innerHTML = `<b>frame ${animSel}</b><br>` +
+      `${hex(animFrameOff(s, animSel))}<br>` +
+      `delay byte <input type="number" id="adly" value="${animDelay(s, animSel)}" ` +
+      `min="0" max="255" style="width:60px"> → ${animPeriodMs(s, animSel)} ms`;
+    det.appendChild(info);
+    const drop = document.createElement('div');
+    drop.id = 'drop';
+    drop.innerHTML = 'drop an image<br><span style="font-size:11px">resized to 240×135</span>';
+    const fi = document.createElement('input');
+    fi.type = 'file'; fi.accept = 'image/*'; fi.style.display = 'none';
+    drop.onclick = () => fi.click();
+    fi.onchange = e => e.target.files[0] && replaceFrame(s, animSel, e.target.files[0]);
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('hot'); };
+    drop.ondragleave = () => drop.classList.remove('hot');
+    drop.ondrop = e => {
+      e.preventDefault(); drop.classList.remove('hot');
+      const f = [...e.dataTransfer.files].find(x => x.type.startsWith('image/'));
+      if (f) replaceFrame(s, animSel, f);
+    };
+    det.appendChild(drop); det.appendChild(fi);
+    if (rawPatch.has(animFrameOff(s, animSel))) {
+      const rv = document.createElement('button');
+      rv.textContent = 'revert frame';
+      rv.onclick = () => { rawPatch.delete(animFrameOff(s, animSel));
+                           renderAnim(); count(); };
+      det.appendChild(rv);
+    }
+    el.appendChild(det);
+    $('adly').onchange = e => {
+      const v = Math.max(0, Math.min(255, +e.target.value | 0));
+      setRaw(ANIM[s].hdr + 1 + animSel, v); renderAnim(); count();
+    };
+  }
+}
+
+/* Playback owns the preview canvas while it runs, so anything that means "show me
+   the scene again" has to hand it back — otherwise the next frame just paints over
+   whatever the scene drew and the preview looks frozen on the animation. */
+function stopAnim(repaint) {
+  if (!animTimer) return false;
+  clearTimeout(animTimer);
+  animTimer = null;
+  const b = document.getElementById('aplay');
+  if (b) { b.textContent = 'play'; b.classList.remove('p'); }
+  if (repaint !== false) paint();
+  return true;
+}
+function playAnim(s) {
+  if (stopAnim()) { msg('stopped — preview restored'); return; }
+  const n = animCount(s);
+  if (!n) { msg('this slot has no frames', 'bad'); return; }
+  let i = 0;
+  const c = $('panel').getContext('2d');
+  const step = () => {
+    c.drawImage(frameCanvas(s, i, 0), 0, 0);
+    const ms = animPeriodMs(s, i);
+    i = (i + 1) % n;
+    animTimer = setTimeout(step, ms);
+  };
+  step();
+  const b = document.getElementById('aplay');
+  if (b) { b.textContent = 'stop'; b.classList.add('p'); }
+  msg('playing at the firmware rate — press stop, or touch anything else, to return', 'ok');
+}
+
+function replaceFrame(s, i, file) {
+  const img = new Image();
+  img.onload = () => {
+    const cvs = document.createElement('canvas');
+    cvs.width = 240; cvs.height = 135;
+    const g = cvs.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 240, 135);
+    g.drawImage(img, 0, 0, 240, 135);
+    const px = g.getImageData(0, 0, 240, 135).data;
+    const out = new Uint8Array(FRAME_BYTES);
+    for (let p = 0, q = 0; q < px.length; p += 2, q += 4) {
+      const v = ((px[q] & 0xF8) << 8) | ((px[q+1] & 0xFC) << 3) | (px[q+2] >> 3);
+      out[p] = v & 0xFF; out[p+1] = v >> 8;
+    }
+    setRaw(animFrameOff(s, i), out);
+    renderAnim(); count();
+    msg(`frame ${i} replaced (${FRAME_BYTES} B)`, 'ok');
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+/* ---------- custom regions ---------- */
+/* The catalogue only covers what the firmware names outright. Anything else in the
+   16 MiB image can still be edited by declaring its offset and size by hand. */
+$('addCustom').onclick = () => {
+  if (!BUF) { msg('load a .bin first', 'bad'); return; }
+  const s = prompt('offset, width, height\n' +
+                   'e.g.  0x0000000, 240, 135', '0x0000000, 240, 135');
+  if (!s) return;
+  const p = s.split(',').map(t => t.trim());
+  const off = p[0].toLowerCase().startsWith('0x') ? parseInt(p[0], 16) : parseInt(p[0], 10);
+  const w = parseInt(p[1], 10), h = parseInt(p[2], 10);
+  if (!Number.isFinite(off) || !(w > 0) || !(h > 0)) { msg('could not parse that', 'bad'); return; }
+  if (off + w*h*2 > BUF.length) { msg('that region runs past the end of the image', 'bad'); return; }
+  CAT.push({cat:'custom', name:`custom ${hex(off)} ${w}x${h}`, off, w, h,
+            x:null, y:null, note:'declared by hand'});
+  buildList(); select(CAT.length - 1); count();
+  msg(`added ${hex(off)} ${w}x${h} = ${w*h*2} B`, 'ok');
+};
+
+/* ---------- boot ---------- */
+$('bin').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.arrayBuffer().then(ab => {
+    BUF = new Uint8Array(ab);
+    $('finfo').innerHTML = f.name + ' — <b>' + BUF.length.toLocaleString() + '</b> B';
+    buildList(); renderDraws(); renderAnim(); count(); paint();
+    if (CAT.length) select(0);
+    msg('loaded. pick an asset on the left, drop a replacement image on it.', 'ok');
+  });
+};
+$('exe').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.arrayBuffer().then(ab => {
+    const u = new Uint8Array(ab);
+    // sanity: the firmware resource must start with the known vector table
+    const sp = u[FW_OFF] | (u[FW_OFF+1]<<8) | (u[FW_OFF+2]<<16) | (u[FW_OFF+3]<<24);
+    if ((sp >>> 0) !== 0x20002E00) {
+      msg('that .exe does not carry the expected firmware at 0x' +
+          FW_OFF.toString(16) + ' — wrong file or a different version', 'bad');
+      return;
+    }
+    EXE = u;
+    $('einfo').innerHTML = f.name + ' — <b>' + EXE.length.toLocaleString() + '</b> B';
+    renderDraws(); count();
+    msg('firmware recognised. the "firmware draws" tab is now live.', 'ok');
+  });
+};
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  if (t.dataset.p !== 'anim') stopAnim();   // leaving the animation tab
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.pane').forEach(p =>
+    p.classList.toggle('on', p.id === t.dataset.p));
+});
+Object.keys(SCENES).forEach(k => {
+  const o = document.createElement('option'); o.value = k; o.textContent = k;
+  $('scene').appendChild(o);
+});
+$('scene').onchange = () => { stopAnim(false); paint(); };
+$('z').oninput = e => {
+  const z = +e.target.value;
+  $('panel').style.width = (240*z)+'px'; $('panel').style.height = (135*z)+'px';
+};
+$('panel').style.width = '720px'; $('panel').style.height = '405px';
+</script>
